@@ -1,19 +1,10 @@
 from collections.abc import AsyncIterator
 from typing import Any, Optional
 
-from google import genai
 from google.genai import types
 
 from app.core.config import settings
-
-
-def _get_gemini_client() -> genai.Client:
-    api_key = (settings.GOOGLE_API_KEY or "").strip()
-    if not api_key or api_key == "your-google-gemini-api-key":
-        raise RuntimeError(
-            "GOOGLE_API_KEY is not configured. Add a valid Gemini API key in .env."
-        )
-    return genai.Client(api_key=api_key)
+from app.services.embedding_service import get_gemini_client
 
 
 def _to_gemini_contents(messages: list[dict[str, Any]]) -> list[types.Content]:
@@ -40,7 +31,7 @@ async def stream_completion(
     Stream chat completion tokens from Google Gemini (`settings.LLM_MODEL`).
     Yields dicts: `{"type": "token", "text": "..."}` and final `{"type": "usage", "total_tokens": N}`.
     """
-    client = _get_gemini_client()
+    client = get_gemini_client()
     config = types.GenerateContentConfig(
         system_instruction=system_prompt,
         temperature=temperature,

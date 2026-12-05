@@ -3,12 +3,21 @@ from typing import Sequence
 from google import genai
 from google.genai import types
 
-from app.core.config import settings
+from app.core.config import Settings, settings
+
+_PLACEHOLDER_KEY = "your-google-gemini-api-key"
 
 
-def _get_gemini_client() -> genai.Client:
+def get_gemini_client() -> genai.Client:
+    """Create a Gemini SDK client, refreshing settings from .env if needed."""
     api_key = (settings.GOOGLE_API_KEY or "").strip()
-    if not api_key or api_key == "your-google-gemini-api-key":
+    if not api_key or api_key == _PLACEHOLDER_KEY:
+        fresh = Settings()
+        api_key = (fresh.GOOGLE_API_KEY or "").strip()
+        if api_key and api_key != _PLACEHOLDER_KEY:
+            settings.GOOGLE_API_KEY = api_key
+
+    if not api_key or api_key == _PLACEHOLDER_KEY:
         raise RuntimeError(
             "GOOGLE_API_KEY is not configured. Add a valid Gemini API key in .env."
         )
@@ -25,7 +34,7 @@ def embed_texts_sync(
     if not items:
         return []
 
-    client = _get_gemini_client()
+    client = get_gemini_client()
     vectors: list[list[float]] = []
 
     for start in range(0, len(items), batch_size):
@@ -56,7 +65,7 @@ async def embed_texts(
     if not items:
         return []
 
-    client = _get_gemini_client()
+    client = get_gemini_client()
     vectors: list[list[float]] = []
 
     for start in range(0, len(items), batch_size):
@@ -79,7 +88,7 @@ async def embed_texts(
 
 async def embed_query(query: str) -> list[float]:
     """Asynchronously embed a single search query using Google Gemini."""
-    client = _get_gemini_client()
+    client = get_gemini_client()
     response = await client.aio.models.embed_content(
         model=settings.EMBEDDING_MODEL,
         contents=query,
