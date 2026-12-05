@@ -1,61 +1,37 @@
-# How Atlas Phase 0 Was Built (High-Level Process)
+# How Atlas Was Built (High-Level Process)
 
-This document summarizes the high-level build process used to set up **Atlas** from an empty scaffold through **Phase 0 (Foundation)**.
+This document summarizes the high-level build process used to deliver **Atlas** across **Phase 0 (Foundation)** and **Phase 1 (Document RAG)**.
 
 ---
 
- How to Run Locally Right Now                                                                                                        • Backend API: cd backend; ..\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000 (Swagger: http://localhost:8000/docs)
-  • Frontend UI: cd frontend; npm run dev (http://localhost:3000)                                                                
-                                                                    
 ## 1. Architecture & Stack Decisions
-Before writing code, the target setup was aligned around:
-- **Hybrid Development Mode:** Infrastructure services (**PostgreSQL + `pgvector`**, **Redis**, **MinIO**) run in Docker Compose, while **FastAPI**, **Celery**, and **Next.js** run locally for fast hot-reload (with full-stack Docker profiles kept ready for production).
-- **AI Provider:** **Google Gemini** (`google-genai` / `langchain-google-genai`) selected as the primary LLM and embeddings provider behind a swappable `services/` layer.
-- **Phase-by-Phase Delivery:** Start with a full **Phase 0** foundation (Auth, RBAC, multi-tenant CRUD, DB migrations, and UI) before building Document RAG in Phase 1.
+- **Hybrid Development Mode:** Infrastructure services (**PostgreSQL + `pgvector`**, **Redis**, **MinIO**) run in Docker Compose, while **FastAPI**, **Celery**, and **Next.js** run locally for fast hot-reload (full-stack Docker profile also included).
+- **AI Provider:** **Google Gemini** (`google-genai`) used for document/query embeddings (`gemini-embedding-001`) and streaming RAG responses (`gemini-2.5-flash`).
+- **Final Scope:** Completed at **Phase 1 (Document RAG)** with a polished UI (Phase 2–5 roadmap placeholders removed).
 
 ---
 
-## 2. Step-by-Step Build Process
-
-### Step 1 — Project & Infrastructure Scaffolding
-- Set up root configuration files (`docker-compose.yml`, `.env.example`, `.env`, `.gitignore`, `README.md`, and CI workflow `.github/workflows/ci.yml`).
-- Configured Docker Compose services for `db` (`pgvector/pgvector:pg16`), `redis` (`redis:7-alpine`), and `minio` (`pgsty/minio:latest`).
-
-### Step 2 — Backend Core & Dependencies
-- Defined Python dependencies in `backend/requirements.txt` and installed them into `.venv`.
-- Built cross-cutting infrastructure in `backend/app/core/`:
-  - Environment-driven settings (`config.py`)
-  - Password hashing (`bcrypt`) and JWT issue/verify (`security.py`)
-  - Async SQLAlchemy engine & session dependency (`database.py`)
-  - Celery worker config (`celery_app.py`) and structured logging (`logging.py`)
-
-### Step 3 — Database Models & Migrations
-- Created all core SQLAlchemy ORM models in `backend/app/models/` covering multi-tenancy (`User`, `Organization`, `OrganizationMember`, `Workspace`, `Project`) and placeholders for later phases (`Source`, `Document`, `Chunk`, `CodeEntity`, `CodeRelationship`, `ChatSession`, `Message`, `Citation`, `AgentRun`, `EvalCase`).
-- Configured async Alembic (`backend/alembic/env.py`) to enable the `pgvector` extension and auto-generate migrations from `Base.metadata`.
-
-### Step 4 — Phase 0 Business Logic, RBAC & API Routes
-- Implemented `auth_service.py` (registration creates a user, default organization, and `OWNER` membership in one transaction; login and refresh rotate JWTs) and `storage_service.py` (S3/MinIO wrapper).
-- Implemented JWT authentication (`get_current_user`) and role-based access control (`require_role`, `verify_org_membership`) in `backend/app/api/deps.py`.
-- Wired active `/api/v1` endpoints (`auth`, `users`, `organizations`, `workspaces`, `projects`) and left future-phase routes (`documents`, `search`, `chat`, `github`, `code`, `agent`, `analytics`, `eval`) as `501` stubs.
-
-### Step 5 — Database Migration & Backend Verification
-- Started Docker infra containers (`atlas-db`, `atlas-redis`, `atlas-minio`) and waited for healthy checks.
-- Generated and applied the initial Alembic migration (`init schema`) to PostgreSQL.
-- Verified backend behavior with both isolated async `pytest` tests (`4 passed, 1 skipped`) and a live end-to-end smoke test against PostgreSQL.
-
-### Step 6 — Next.js Frontend Shell & Auth/Dashboard Flow
-- Scaffolded the Next.js 14 (App Router, TypeScript, Tailwind CSS) app in `frontend/` with `/api/*` proxying to FastAPI.
-- Added token management (`lib/auth.ts`), Axios request/refresh-token interceptors (`lib/api.ts`), and Zustand state (`store/useAppStore.ts`).
-- Built `/login`, `/register`, a protected `(dashboard)` layout, the `/dashboard` Organization/Workspace/Project CRUD view, and `/projects/[id]` tab shells.
-- Verified with `tsc --noEmit`, `next lint`, and `next build`.
+## 2. Phase 0 — Foundation
+1. **Project & Docker Infra:** Set up `docker-compose.yml` (`pgvector:pg16`, `redis`, `minio`), `.env.example`, `.env`, `README.md`, and CI workflow.
+2. **Backend Core & Models:** Built `app/core/` (`config`, `security`, `database`, `celery_app`, `logging`), all SQLAlchemy ORM models, and the initial Alembic migration.
+3. **Auth, RBAC & CRUD APIs:** Implemented JWT auth (`register`, `login`, `refresh`), `require_role` RBAC, and Organization/Workspace/Project CRUD endpoints.
+4. **Frontend Shell:** Scaffolded Next.js 14 App Router with Axios JWT/refresh interceptors, `/login`, `/register`, protected layout, and `/dashboard`.
 
 ---
 
-## 3. Resulting Flow
+## 3. Phase 1 — Document RAG Pipeline
+1. **Hybrid Search DB Migration:** Added `content_tsv` generated `tsvector` column + `GIN` index and `pgvector` `HNSW` index on `chunks`.
+2. **Multi-Format Parser:** Built `document_parser_service.py` supporting PDF (`pypdf`), DOCX (`python-docx`), XLSX (`openpyxl`), CSV, HTML (`beautifulsoup4`), Markdown, and TXT.
+3. **Token-Aware Chunker:** Built `chunking_service.py` using `tiktoken` sliding windows with overlap while preserving line and page provenance.
+4. **Gemini Embedder & Streaming LLM:** Built `embedding_service.py` (768-dim batch & query embeddings) and `llm_service.py` (async token streaming).
+5. **Async Celery Ingestion:** Wired `POST /api/v1/documents/upload` -> MinIO storage -> Celery `process_document` worker -> parse, chunk, embed, and persist `Chunk` rows.
+6. **Hybrid Retrieval & SSE Chat:** Implemented `hybrid_search` (pgvector cosine + PostgreSQL FTS fused via Reciprocal Rank Fusion) and `POST /api/v1/chat` SSE streaming with persisted `ChatSession`, `Message`, and `Citation` records.
+7. **Polished RAG UI:** Built `ProjectRagWorkspace` with source upload + live status polling, hybrid search explorer, and streaming Gemini chat with expandable citation chips.
+
+---
+
+## 4. Resulting End-to-End Flow
 ```text
-User (Next.js UI)
-  └─> /api/v1/* (Next.js proxy -> FastAPI)
-        ├─> JWT Auth + RBAC Check (deps.py)
-        ├─> Business Logic (services/)
-        └─> PostgreSQL + pgvector (Docker)
+Upload (Next.js) ─> FastAPI ─> MinIO ─> Celery Worker (Parse -> Chunk -> Gemini Embed) ─> Postgres + pgvector
+Question (Next.js) ─> FastAPI SSE ─> Hybrid Search (HNSW + GIN + RRF) ─> Gemini Stream ─> Cited Answer
 ```

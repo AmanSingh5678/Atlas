@@ -1,7 +1,7 @@
 # ATLAS — Project Documentation
 
 **AI-Powered Developer Knowledge & Code Intelligence Platform**
-Status as of this document: **Phase 0 (Foundation: Auth, RBAC, Org/Workspace/Project CRUD, Alembic DB Schema, Next.js UI) complete and verified. Ready for Phase 1 (Document RAG).**
+Status as of this document: **Phase 0 + Phase 1 (Multi-Tenant Document RAG Platform) complete and verified.** (Project scoped and finalized at Phase 1; Phases 2–5 intentionally omitted.)
 
 This document is the single source of truth for where the project currently
 stands, what every file/folder is for, and exactly what to build next, in
@@ -30,8 +30,17 @@ model, and the evaluation harness, not from the LLM call itself.
   - Docker Compose infra running & healthy (`atlas-db` `pgvector/pgvector:pg16`, `atlas-redis` `redis:7-alpine`, `atlas-minio` `pgsty/minio:latest`).
   - All 11 SQLAlchemy ORM model modules + Alembic initial migration (`83432835b08a_init_schema.py`) applied to PostgreSQL (`pgvector` extension + 18 app tables + `alembic_version`).
   - Auth (`register`, `login`, `refresh`, bcrypt + PyJWT), `/users/me`, RBAC (`require_role`, `verify_org_membership`), and Organization/Membership/Workspace/Project CRUD endpoints implemented and live smoke-tested against PostgreSQL.
-  - Backend tests (`pytest -v`): `4 passed, 1 skipped`.
-  - Next.js 14 frontend (`login`, `register`, auth route guard, axios JWT + refresh interceptor, `dashboard` CRUD UI, `projects/[id]` tabs): `tsc --noEmit`, `next lint`, and `next build` all passed.
+  - Backend tests (`pytest -v`): `7 passed` covering Phase 0 (Auth, RBAC, Org/Workspace/Project CRUD) and Phase 1 (Parsers, Chunker, RRF, Upload, Hybrid Search, SSE Chat).
+  - Next.js 14 frontend (`login`, `register`, `dashboard`, `projects/[id]`, `chat`): `tsc --noEmit`, `next lint`, and `next build` all passed cleanly.
+- **Phase 1 Implemented & Verified (Project Complete):**
+  - Alembic hybrid-search migration (`246fcd818cab_add_hybrid_search_indexes.py`): added `content_tsv` generated `tsvector` column + `GIN` index + `pgvector` `HNSW` index on `chunks`.
+  - Multi-format document parser (`document_parser_service.py`): PDF, Markdown, TXT, HTML, DOCX, XLSX, CSV, JSON, YAML.
+  - Token-aware prose chunker (`chunking_service.py`): `tiktoken` sliding window with overlap preserving line & page provenance.
+  - Google Gemini services (`embedding_service.py`, `llm_service.py`): `gemini-embedding-001` (768 dims) and `gemini-2.5-flash` async streaming.
+  - Celery ingestion & re-embedding workers (`tasks_documents.py`, `tasks_embeddings.py`) + MinIO object storage (`storage_service.py`).
+  - Hybrid retrieval (`retrieval_service.py`): pgvector cosine + PostgreSQL `websearch_to_tsquery` fused with Reciprocal Rank Fusion (RRF).
+  - APIs (`documents.py`, `search.py`, `chat.py`) + polished Next.js UI (`ProjectRagWorkspace`: file upload with status polling, hybrid search results, and SSE streaming Gemini chat with expandable citations).
+  - Live PostgreSQL + MinIO end-to-end smoke test passed (`LIVE_POSTGRES_MINIO_RAG_SMOKE_OK`).
 ---
 
 ## 3. Full Folder Structure
