@@ -6,7 +6,7 @@ This document summarizes the high-level build process used to deliver **Atlas** 
 
 ## 1. Architecture & Stack Decisions
 - **Hybrid Development Mode:** Infrastructure services (**PostgreSQL + `pgvector`**, **Redis**, **MinIO**) run in Docker Compose, while **FastAPI**, **Celery**, and **Next.js** run locally for fast hot-reload (full-stack Docker profile also included).
-- **AI Provider:** **Google Gemini** (`google-genai`) used for document/query embeddings (`gemini-embedding-001`) and streaming RAG responses (`gemini-2.5-flash`).
+- **AI Provider:** **Google Gemini** (`google-genai`) used for document/query embeddings (`gemini-embedding-001`) and streaming RAG responses (`gemini-3.5-flash-lite`).
 - **Final Scope:** Completed at **Phase 1 (Document RAG)** with a polished UI (Phase 2–5 roadmap placeholders removed).
 
 ---

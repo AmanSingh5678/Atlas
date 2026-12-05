@@ -36,7 +36,7 @@ model, and the evaluation harness, not from the LLM call itself.
   - Alembic hybrid-search migration (`246fcd818cab_add_hybrid_search_indexes.py`): added `content_tsv` generated `tsvector` column + `GIN` index + `pgvector` `HNSW` index on `chunks`.
   - Multi-format document parser (`document_parser_service.py`): PDF, Markdown, TXT, HTML, DOCX, XLSX, CSV, JSON, YAML.
   - Token-aware prose chunker (`chunking_service.py`): `tiktoken` sliding window with overlap preserving line & page provenance.
-  - Google Gemini services (`embedding_service.py`, `llm_service.py`): `gemini-embedding-001` (768 dims) and `gemini-2.5-flash` async streaming.
+  - Google Gemini services (`embedding_service.py`, `llm_service.py`): `gemini-embedding-001` (768 dims) and `gemini-3.5-flash-lite` async streaming.
   - Celery ingestion & re-embedding workers (`tasks_documents.py`, `tasks_embeddings.py`) + MinIO object storage (`storage_service.py`).
   - Hybrid retrieval (`retrieval_service.py`): pgvector cosine + PostgreSQL `websearch_to_tsquery` fused with Reciprocal Rank Fusion (RRF).
   - APIs (`documents.py`, `search.py`, `chat.py`) + polished Next.js UI (`ProjectRagWorkspace`: file upload with status polling, hybrid search results, and SSE streaming Gemini chat with expandable citations).
