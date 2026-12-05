@@ -30,3 +30,8 @@ class DocumentRead(BaseModel):
     file_size: int
     storage_key: Optional[str] = None
     created_at: datetime
+
+
+class SourceWithDocumentsRead(SourceRead):
+    documents: list[DocumentRead] = []
+    chunk_count: int = 0

@@ -10,8 +10,7 @@ from app.models.chat import MessageRole
 class ChatRequest(BaseModel):
     project_id: uuid.UUID
     session_id: Optional[uuid.UUID] = None
-    query: str = Field(min_length=1)
-    use_agent: bool = False
+    query: str = Field(min_length=1, max_length=4000)
 
 
 class CitationRead(BaseModel):
@@ -20,6 +19,11 @@ class CitationRead(BaseModel):
     id: uuid.UUID
     chunk_id: uuid.UUID
     relevance_score: float
+    filename: Optional[str] = None
+    start_line: Optional[int] = None
+    end_line: Optional[int] = None
+    page_number: Optional[int] = None
+    excerpt: Optional[str] = None
 
 
 class MessageRead(BaseModel):
@@ -43,3 +47,4 @@ class ChatSessionRead(BaseModel):
     user_id: uuid.UUID
     title: str
     created_at: datetime
+    updated_at: datetime
