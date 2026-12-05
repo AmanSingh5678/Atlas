@@ -46,6 +46,74 @@ export interface UserMe {
   }[];
 }
 
+export type IndexStatus = "pending" | "processing" | "ready" | "failed";
+
+export interface DocumentItem {
+  id: string;
+  source_id: string;
+  filename: string;
+  mime_type: string;
+  file_size: number;
+  storage_key?: string | null;
+  created_at: string;
+}
+
+export interface SourceItem {
+  id: string;
+  project_id: string;
+  name: string;
+  source_type: "document" | "github_repo";
+  status: IndexStatus;
+  error_message?: string | null;
+  created_at: string;
+  documents: DocumentItem[];
+  chunk_count: number;
+}
+
+export interface SearchHit {
+  chunk_id: string;
+  document_id: string;
+  source_id: string;
+  filename: string;
+  content: string;
+  score: number;
+  start_line?: number | null;
+  end_line?: number | null;
+  page_number?: number | null;
+}
+
+export interface ChatSession {
+  id: string;
+  project_id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatCitation {
+  id?: string;
+  index?: number;
+  chunk_id: string;
+  relevance_score: number;
+  filename?: string | null;
+  start_line?: number | null;
+  end_line?: number | null;
+  page_number?: number | null;
+  excerpt?: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  session_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  token_count: number;
+  latency_ms?: number | null;
+  created_at: string;
+  citations: ChatCitation[];
+}
+
 export const api = axios.create({
   baseURL: "/api/v1",
   headers: {
@@ -188,4 +256,142 @@ export async function getProject(projectId: string): Promise<Project> {
 
 export async function deleteProject(projectId: string): Promise<void> {
   await api.delete(`/projects/${projectId}`);
+}
+
+export async function uploadDocument(projectId: string, file: File): Promise<SourceItem> {
+  const formData = new FormData();
+  formData.append("project_id", projectId);
+  formData.append("file", file);
+  const res = await api.post<SourceItem>("/documents/upload", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+}
+
+export async function listSources(projectId: string): Promise<SourceItem[]> {
+  const res = await api.get<SourceItem[]>("/documents/sources", {
+    params: { project_id: projectId },
+  });
+  return res.data;
+}
+
+export async function reprocessSource(sourceId: string): Promise<SourceItem> {
+  const res = await api.post<SourceItem>(`/documents/sources/${sourceId}/reprocess`);
+  return res.data;
+}
+
+export async function deleteSource(sourceId: string): Promise<void> {
+  await api.delete(`/documents/sources/${sourceId}`);
+}
+
+export async function hybridSearch(
+  projectId: string,
+  query: string,
+  topK = 8
+): Promise<{ query: string; results: SearchHit[] }> {
+  const res = await api.post<{ query: string; results: SearchHit[] }>("/search", {
+    project_id: projectId,
+    query,
+    top_k: topK,
+  });
+  return res.data;
+}
+
+export async function listChatSessions(projectId: string): Promise<ChatSession[]> {
+  const res = await api.get<ChatSession[]>("/chat/sessions", {
+    params: { project_id: projectId },
+  });
+  return res.data;
+}
+
+export async function listSessionMessages(sessionId: string): Promise<ChatMessage[]> {
+  const res = await api.get<ChatMessage[]>(`/chat/sessions/${sessionId}/messages`);
+  return res.data;
+}
+
+export async function deleteChatSession(sessionId: string): Promise<void> {
+  await api.delete(`/chat/sessions/${sessionId}`);
+}
+
+export interface StreamChatHandlers {
+  onSession?: (data: { session_id: string; title: string }) => void;
+  onCitations?: (citations: ChatCitation[]) => void;
+  onToken?: (text: string) => void;
+  onDone?: (data: {
+    session_id: string;
+    message_id: string;
+    token_count: number;
+    latency_ms: number;
+  }) => void;
+  onError?: (detail: string) => void;
+}
+
+export async function streamChat(
+  payload: { project_id: string; session_id?: string | null; query: string },
+  handlers: StreamChatHandlers
+): Promise<void> {
+  let token = getAccessToken();
+
+  const doFetch = (authToken: string | null) =>
+    fetch("/api/v1/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+
+  let response = await doFetch(token);
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    if (!token) {
+      throw new Error("Session expired. Please sign in again.");
+    }
+    response = await doFetch(token);
+  }
+
+  if (!response.ok || !response.body) {
+    const errText = await response.text();
+    throw new Error(errText || `Chat request failed with status ${response.status}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const rawEvents = buffer.split("\n\n");
+    buffer = rawEvents.pop() || "";
+
+    for (const block of rawEvents) {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      if (dataLines.length === 0) continue;
+
+      const parsed = JSON.parse(dataLines.join("\n"));
+      if (eventName === "session") {
+        handlers.onSession?.(parsed);
+      } else if (eventName === "citations") {
+        handlers.onCitations?.(parsed.citations || []);
+      } else if (eventName === "token") {
+        handlers.onToken?.(parsed.text || "");
+      } else if (eventName === "done") {
+        handlers.onDone?.(parsed);
+      } else if (eventName === "error") {
+        handlers.onError?.(parsed.detail || "Streaming error");
+      }
+    }
+  }
 }

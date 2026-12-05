@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Code2, Database, Sparkles } from "lucide-react";
+import { ArrowRight, Database, FileText, Sparkles } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -11,12 +11,12 @@ export default function HomePage() {
         </div>
 
         <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
-          Atlas Code &amp; Knowledge Intelligence
+          Atlas Developer Knowledge Platform
         </h1>
         <p className="mt-5 text-base leading-relaxed text-zinc-400 sm:text-lg">
-          Upload project documentation, connect repositories, and get cited,
-          context-aware answers backed by multi-tenant RBAC, pgvector hybrid
-          search, and an inspectable tool-calling agent.
+          Upload documentation across PDF, Markdown, DOCX, HTML, Excel, and CSV,
+          then query your projects with pgvector + full-text hybrid search and
+          streamed, line-cited Gemini answers.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
@@ -45,19 +45,19 @@ export default function HomePage() {
             </p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5">
-            <Sparkles className="mb-3 h-5 w-5 text-indigo-400" />
-            <h2 className="font-semibold text-zinc-100">Hybrid RAG</h2>
+            <FileText className="mb-3 h-5 w-5 text-indigo-400" />
+            <h2 className="font-semibold text-zinc-100">Multi-Format Ingestion</h2>
             <p className="mt-1 text-sm text-zinc-400">
-              Vector search + BM25 full-text fused with Reciprocal Rank Fusion
-              and line citations.
+              Async Celery + MinIO pipeline parsing PDF, DOCX, XLSX, CSV, HTML,
+              Markdown, and TXT.
             </p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5">
-            <Code2 className="mb-3 h-5 w-5 text-indigo-400" />
-            <h2 className="font-semibold text-zinc-100">Code Intelligence</h2>
+            <Sparkles className="mb-3 h-5 w-5 text-indigo-400" />
+            <h2 className="font-semibold text-zinc-100">Hybrid RAG &amp; Citations</h2>
             <p className="mt-1 text-sm text-zinc-400">
-              AST-aware symbol indexing, call-graph traversal, and multi-step
-              agent reasoning.
+              pgvector HNSW + PostgreSQL tsvector fused with RRF and streamed
+              Gemini citations.
             </p>
           </div>
         </div>

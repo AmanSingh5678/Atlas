@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, FolderKanban, LogOut, MessageSquare, Sparkles } from "lucide-react";
+import { FolderKanban, LogOut, MessageSquare, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect } from "react";
@@ -55,8 +55,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const navItems = [
     { href: "/dashboard", label: "Workspaces & Projects", icon: FolderKanban },
-    { href: "/chat", label: "Chat (Phase 1)", icon: MessageSquare },
-    { href: "/analytics", label: "Analytics (Phase 4)", icon: BarChart3 },
+    { href: "/chat", label: "RAG Chat", icon: MessageSquare },
   ];
 
   return (
@@ -70,7 +69,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <nav className="flex-1 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active =
+              pathname === item.href ||
+              (item.href === "/dashboard" && pathname.startsWith("/projects"));
             return (
               <Link
                 key={item.href}
